@@ -27,7 +27,65 @@ $("banner").src="banner.png";$("banner").onerror=()=>{$("banner").alt="ไม่
 const withTimeout=(promise,ms=12000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error("ระบบตอบกลับช้า กรุณาตรวจสอบอินเทอร์เน็ตแล้วรีเฟรช"))),ms)]);
 function fmt(n){return Number(n||0).toLocaleString("th-TH")+" บาท"}
 function setConnection(t){$("connection").textContent=t}
-async function init(){try{if(!isConfigured||!window.supabase){setConnection("ยังไม่ได้ตั้งค่า Supabase หรือโหลดไลบรารีไม่สำเร็จ");renderProducts();showPublic();return}sb=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY);setConnection("กำลังโหลดข้อมูลร้าน…");await withTimeout(loadPublic());let r=await withTimeout(sb.auth.getSession());if(r.data?.session)await openPanel();setConnection("เชื่อมต่อแล้ว")}catch(e){console.error(e);setConnection("เชื่อมต่อไม่สำเร็จ: "+e.message);renderProducts();showPublic()}}
+async function init(){
+try{
+if(!isConfigured||!window.supabase){
+setConnection("ยังไม่ได้ตั้งค่า Supabase หรือโหลดไลบรารีไม่สำเร็จ");
+renderProducts();
+showPublic();
+return
+}
+sb=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY);
+
+sb.auth.onAuthStateChange((event,session)=>{
+if(event==="PASSWORD_RECOVERY"){
+showRecoveryForm()
+}
+});
+
+setConnection("กำลังโหลดข้อมูลร้าน…");
+await withTimeout(loadPublic());
+let r=await withTimeout(sb.auth.getSession());
+if(r.data?.session)await openPanel();
+setConnection("เชื่อมต่อแล้ว")
+}catch(e){
+console.error(e);
+setConnection("เชื่อมต่อไม่สำเร็จ: "+e.message);
+renderProducts();
+showPublic()
+}
+}
+
+function showRecoveryForm(){
+if(document.getElementById("recoveryBox"))return;
+let box=document.createElement("div");
+box.id="recoveryBox";
+box.style.cssText="position:fixed;inset:0;background:#fff0f6;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
+box.innerHTML=`
+<div style="background:white;padding:25px;border-radius:18px;max-width:400px;width:100%;box-shadow:0 5px 25px #0002">
+<h2 style="color:#a83b6c">ตั้งรหัสผ่านใหม่</h2>
+<p>กรอกรหัสผ่านใหม่ของเจ้าของร้าน</p>
+<input id="newPass" type="password" placeholder="รหัสผ่านใหม่" style="width:100%;padding:12px;margin:8px 0">
+<input id="confirmPass" type="password" placeholder="ยืนยันรหัสผ่านใหม่" style="width:100%;padding:12px;margin:8px 0">
+<button id="saveNewPass" style="width:100%;padding:12px;background:#df5790;color:white;border:0;border-radius:10px">บันทึกรหัสผ่าน</button>
+<p id="recoveryMsg"></p>
+</div>`;
+document.body.appendChild(box);
+document.getElementById("saveNewPass").onclick=async()=>{
+let p=document.getElementById("newPass").value;
+let c=document.getElementById("confirmPass").value;
+let msg=document.getElementById("recoveryMsg");
+if(p.length<6){msg.textContent="รหัสผ่านต้องมีอย่างน้อย 6 ตัว";return}
+if(p!==c){msg.textContent="รหัสผ่านไม่ตรงกัน";return}
+let{error}=await sb.auth.updateUser({password:p});
+if(error){msg.textContent="เปลี่ยนรหัสไม่สำเร็จ: "+error.message;return}
+msg.textContent="เปลี่ยนรหัสสำเร็จ กรุณาเข้าสู่ระบบใหม่";
+setTimeout(async()=>{
+await sb.auth.signOut();
+box.remove();
+},2000)
+}
+}
 async function loadPublic(){let [pr,st]=await withTimeout(Promise.all([sb.from("products").select("*").eq("active",true).order("created_at",{ascending:false}),sb.from("shop_settings").select("*").limit(1)]));if(pr.error)console.error(pr.error);if(st.error)console.error(st.error);products=pr.data||[];settings=st.data?.[0]||{};renderProducts();showPublic();if(pr.error)$("#products").innerHTML="โหลดสินค้าไม่สำเร็จ: "+esc(pr.error.message)}
 function renderProducts(){let q=$("search").value.toLowerCase(),cat=$("category").value,sort=$("sort").value;let list=products.filter(p=>((p.name||"").toLowerCase().includes(q)||(p.description||"").toLowerCase().includes(q))&&(cat==="ทั้งหมด"||p.type===cat));if(sort==="low")list.sort((a,b)=>a.price-b.price);if(sort==="high")list.sort((a,b)=>b.price-a.price);$("products").innerHTML=list.map(p=>`<article class="product"><img src="${esc(p.image_url||"")}" alt="${esc(p.name)}" onerror="this.style.display='none'"><span class="tag">${esc(p.type)}</span><h3>${esc(p.name)}</h3><p>${esc(p.size||"")}</p><p>${esc(p.description||"")}</p><div class="price">${fmt(p.price)}</div><button onclick="orderProduct('${p.id}')">สั่งซื้อ / สนใจ</button></article>`).join("")||'<div class="muted">ยังไม่มีสินค้า ♡</div>'}
 function showPublic(){let qr=settings.qr_url?`<img src="${esc(settings.qr_url)}" style="max-width:230px;width:100%" alt="QR ชำระเงิน">`:"";$("publicContacts").innerHTML=`<p><b>${esc(settings.bank||"")}</b></p><p>${esc(settings.account||"")}</p><p>${esc(settings.promptpay||"")}</p>${qr}<p>โปรดตรวจสอบยอดและชื่อบัญชีก่อนโอน และส่งหลักฐานผ่านแชต</p>`;$("links").innerHTML=[["LINE",settings.line],["Facebook",settings.facebook],["Instagram",settings.instagram]].filter(x=>x[1]).map(x=>`<p><a target="_blank" rel="noopener" href="${esc(x[1])}">${esc(x[0])}</a></p>`).join("")}
@@ -48,4 +106,5 @@ async function addTransaction(){let amount=Number($("amount").value),date=$("dat
 async function loadFinance(){let{data,error}=await sb.from("transactions").select("*").order("date",{ascending:false});if(error)return;let rows=data||[],inc=rows.filter(x=>x.type==="in").reduce((a,x)=>a+x.amount,0),out=rows.filter(x=>x.type==="out").reduce((a,x)=>a+x.amount,0);$("income").textContent=fmt(inc);$("expense").textContent=fmt(out);$("balance").textContent=fmt(inc-out);$("transactions").innerHTML=rows.map(x=>`<div class="item"><span>${esc(x.date)} · ${esc(x.note||"")} · ${x.type==="in"?"+":"−"}${fmt(x.amount)}</span><button onclick="deleteTransaction('${x.id}')">ลบ</button></div>`).join("")||"ไม่มีรายการ"}
 async function deleteTransaction(id){if(!confirm("ลบรายการ?"))return;let{error}=await sb.from("transactions").delete().eq("id",id);if(error)alert(error.message);await loadFinance()}
 $("date").value=new Date().toISOString().slice(0,10);init();
+
 </script></body></html>
