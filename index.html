@@ -86,7 +86,22 @@ box.remove();
 },2000)
 }
 }
-async function loadPublic(){let [pr,st]=await withTimeout(Promise.all([sb.from("products").select("*").eq("active",true).order("created_at",{ascending:false}),sb.from("shop_settings").select("*").limit(1)]));if(pr.error)console.error(pr.error);if(st.error)console.error(st.error);products=pr.data||[];settings=st.data?.[0]||{};renderProducts();showPublic();if(pr.error)$("#products").innerHTML="โหลดสินค้าไม่สำเร็จ: "+esc(pr.error.message)}
+async function loadPublic(){
+try{
+let st=await withTimeout(sb.from("shop_settings").select("*").limit(1),20000);
+if(st.error)throw st.error;
+settings=st.data?.[0]||{};
+showPublic();
+
+let pr=await withTimeout(sb.from("products").select("*").eq("active",true).order("created_at",{ascending:false}),20000);
+if(pr.error)console.error("โหลดสินค้า:",pr.error);
+products=pr.data||[];
+renderProducts();
+}catch(e){
+console.error("โหลดข้อมูลร้าน:",e);
+$("publicContacts").innerHTML="โหลดข้อมูลร้านไม่สำเร็จ กรุณารีเฟรช";
+}
+}
 function renderProducts(){let q=$("search").value.toLowerCase(),cat=$("category").value,sort=$("sort").value;let list=products.filter(p=>((p.name||"").toLowerCase().includes(q)||(p.description||"").toLowerCase().includes(q))&&(cat==="ทั้งหมด"||p.type===cat));if(sort==="low")list.sort((a,b)=>a.price-b.price);if(sort==="high")list.sort((a,b)=>b.price-a.price);$("products").innerHTML=list.map(p=>`<article class="product"><img src="${esc(p.image_url||"")}" alt="${esc(p.name)}" onerror="this.style.display='none'"><span class="tag">${esc(p.type)}</span><h3>${esc(p.name)}</h3><p>${esc(p.size||"")}</p><p>${esc(p.description||"")}</p><div class="price">${fmt(p.price)}</div><button onclick="orderProduct('${p.id}')">สั่งซื้อ / สนใจ</button></article>`).join("")||'<div class="muted">ยังไม่มีสินค้า ♡</div>'}
 function showPublic(){
 let box=$("publicContacts"),links=$("links");
