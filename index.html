@@ -91,7 +91,8 @@ async function loadPublic(){
 try{
 let {data:st,error:stErr}=await withTimeout(sb.from("shop_settings").select("*").limit(1),20000);
 if(stErr)throw stErr;
-settings=st?.[0]||{};
+settings=st.data?.[0]||{};
+  
 showPublic();
 }catch(e){
 console.error("โหลดข้อมูลติดต่อไม่สำเร็จ",e);
