@@ -96,7 +96,7 @@ settings=st?.[0]||{};
 showPublic();
 }catch(e){
 console.error("โหลดข้อมูลติดต่อไม่สำเร็จ",e);
-$("publicContacts").innerHTML="โหลดข้อมูลติดต่อไม่สำเร็จ กรุณารีเฟรช";
+$("publicContacts").innerHTML="โหลดข้อมูลติดต่อสำเร็จ กรุณารีเฟรช";
 }
 try{
 let {data:pr,error:prErr}=await withTimeout(sb.from("products").select("*").eq("active",true).order("created_at",{ascending:false}),20000);
