@@ -1,0 +1,5 @@
+
+User-agent: *
+Allow: /
+
+Sitemap: https://ployratsithanont-rgb.github.io/ployratshop/sitemap.xml
