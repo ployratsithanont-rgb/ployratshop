@@ -110,19 +110,73 @@ $("products").innerHTML="โหลดสินค้าไม่สำเร็�
 }
 
 function showPublic(){
-let box=$("publicContacts"),links=$("links");
-if(!box)return;
-let qr=settings.qr_url?`<img src="${esc(settings.qr_url)}" style="max-width:230px;width:100%;display:block;margin:15px auto" alt="QR ชำระเงิน">`:"";
-box.style.display="block";
-box.style.visibility="visible";
-box.innerHTML=`<p><b>${esc(settings.bank||"")}</b></p><p>${esc(settings.account||"")}</p><p>${esc(settings.promptpay||"")}</p>${qr}<p>โปรดตรวจสอบยอดและชื่อบัญชีก่อนโอน และส่งหลักฐานผ่านแชต</p>`;
-if(links){
-links.style.display="block";
-links.style.visibility="visible";
-links.innerHTML=[["LINE",settings.line],["Facebook",settings.facebook],["Instagram",settings.instagram]].filter(x=>x[1]).map(x=>`<p><a target="_blank" rel="noopener" href="${esc(x[1])}">${esc(x[0])}</a></p>`).join("");
+  let box=$("publicContacts"),links=$("links");
+  if(!box)return;
+
+  let qr=settings.qr_url
+    ? `<div style="text-align:center;margin-top:18px">
+         <img src="${esc(settings.qr_url)}"
+         style="max-width:230px;width:100%;border-radius:12px;background:white;padding:8px"
+         alt="QR Code ชำระเงิน">
+         <p>📱 สแกน QR Code เพื่อชำระเงิน</p>
+       </div>`
+    : "";
+
+  box.style.display="block";
+  box.style.visibility="visible";
+
+  box.innerHTML=`
+    <div style="background:#fff0f6;padding:18px;border-radius:15px;margin-bottom:15px">
+      <h3 style="margin-top:0">💳 ช่องทางชำระเงิน</h3>
+
+      <div style="background:white;padding:14px;border-radius:12px;margin-bottom:10px">
+        <div style="font-size:17px">🏦 ธนาคาร</div>
+        <p>ธนาคาร: ${esc(settings.bank||"ยังไม่ได้ระบุ")}</p>
+        <p>เลขบัญชี: ${esc(settings.account||"ยังไม่ได้ระบุ")}</p>
+        <p>ชื่อบัญชี: ${esc(settings.account_name||"")}</p>
+      </div>
+
+      <div style="background:white;padding:14px;border-radius:12px">
+        <div style="font-size:17px">📲 พร้อมเพย์</div>
+        <p>หมายเลขพร้อมเพย์: ${esc(settings.promptpay||"ยังไม่ได้ระบุ")}</p>
+      </div>
+
+      ${qr}
+    </div>
+
+    <div style="background:#fff0f6;padding:15px;border-radius:15px">
+      <p>💗 โปรดตรวจสอบยอดเงินและชื่อบัญชีก่อนโอน</p>
+      <p>หลังชำระเงิน กรุณาส่งหลักฐานผ่านช่องทางติดต่อร้าน</p>
+    </div>
+  `;
+
+  if(links){
+    let items=[
+      ["💚 LINE",settings.line],
+      ["🔵 Facebook",settings.facebook],
+      ["📸 Instagram",settings.instagram]
+    ];
+
+    links.style.display="block";
+    links.style.visibility="visible";
+
+    links.innerHTML=`
+      <div style="background:#fff0f6;padding:18px;border-radius:15px">
+        <h3 style="margin-top:0">💌 ช่องทางติดต่อร้าน</h3>
+        ${items.filter(x=>x[1]).map(x=>`
+          <p style="background:white;padding:12px;border-radius:10px">
+            <a href="${esc(x[1])}" target="_blank" rel="noopener"
+            style="text-decoration:none;color:#a83b6c;font-weight:bold">
+              ${x[0]} ติดต่อร้าน →
+            </a>
+          </p>
+        `).join("")||"<p>ยังไม่มีข้อมูลช่องทางติดต่อ</p>"}
+      </div>
+    `;
+  }
 }
-}
-async function orderProduct(id){if(!sb){alert("ระบบสั่งซื้อยังเชื่อมต่อไม่ได้");return}let p=products.find(x=>String(x.id)===String(id));if(!p)return;let name=prompt("ชื่อผู้สั่งซื้อ"),phone=prompt("เบอร์โทร/ช่องทางติดต่อ"),qty=prompt("จำนวน", "1");if(!name||!phone||!qty||Number(qty)<1)return;let{error}=await sb.from("orders").insert({customer_name:name,contact:phone,product_id:p.id,product_name:p.name,quantity:Number(qty),unit_price:p.price,total:Number(qty)*p.price,status:"pending"});if(error){alert("บันทึกออเดอร์ไม่สำเร็จ ตรวจการเชื่อมต่อ");console.error(error);return}alert("ส่งคำสั่งซื้อแล้ว กรุณาติดต่อร้านและชำระเงินตามข้อมูลบัญชี");if(settings.line)window.open(settings.line,"_blank")}
+
+  if(!sb){alert("ระบบสั่งซื้อยังเชื่อมต่อไม่ได้");return}let p=products.find(x=>String(x.id)===String(id));if(!p)return;let name=prompt("ชื่อผู้สั่งซื้อ"),phone=prompt("เบอร์โทร/ช่องทางติดต่อ"),qty=prompt("จำนวน", "1");if(!name||!phone||!qty||Number(qty)<1)return;let{error}=await sb.from("orders").insert({customer_name:name,contact:phone,product_id:p.id,product_name:p.name,quantity:Number(qty),unit_price:p.price,total:Number(qty)*p.price,status:"pending"});if(error){alert("บันทึกออเดอร์ไม่สำเร็จ ตรวจการเชื่อมต่อ");console.error(error);return}alert("ส่งคำสั่งซื้อแล้ว กรุณาติดต่อร้านและชำระเงินตามข้อมูลบัญชี");if(settings.line)window.open(settings.line,"_blank")}
 async function login(){if(!sb){alert("ระบบเชื่อมต่อไม่สำเร็จ โปรดลองรีเฟรช");return}setConnection("กำลังตรวจสอบบัญชีเจ้าของร้าน…");let{data,error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){setConnection("ยังไม่ได้เข้าสู่ระบบ");alert("เข้าสู่ระบบไม่สำเร็จ: "+error.message);return}await openPanel()}
 async function logout(){await sb.auth.signOut();$("panel").classList.add("hidden");$("loginBox").classList.remove("hidden")}
 async function openPanel(){setConnection("กำลังโหลดข้อมูลเจ้าของร้าน…");$("panel").classList.remove("hidden");$("loginBox").classList.add("hidden");try{await withTimeout(Promise.all([loadSettingsForm(),loadManage(),loadFinance(),loadOrders()]));setConnection("เข้าสู่ระบบเจ้าของร้านแล้ว")}catch(e){console.error(e);setConnection("โหลดหลังบ้านไม่ครบ: "+e.message)}}
